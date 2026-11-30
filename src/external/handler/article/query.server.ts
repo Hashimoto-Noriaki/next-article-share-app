@@ -26,6 +26,8 @@ export async function getArticleDetailHandler({
 }) {
   const article = await articleRepository.findById({ articleId, userId });
   if (!article) return null;
+  // 下書きは作成者本人にしか見せない
+  if (article.isDraft && article.author.id !== userId) return null;
 
   return {
     ...article,
