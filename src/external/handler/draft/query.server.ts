@@ -9,8 +9,16 @@ export async function listDraftsHandler({ userId }: { userId: string }) {
   };
 }
 
-export async function getDraftForEditHandler(draftId: string) {
+export async function getDraftForEditHandler({
+  draftId,
+  userId,
+}: {
+  draftId: string;
+  userId: string;
+}) {
   const draft = await draftRepository.findById(draftId);
   if (!draft) return null;
+  // 他人の下書き・公開済みの記事は下書き編集画面で開かせない
+  if (draft.authorId !== userId || !draft.isDraft) return null;
   return draft;
 }
