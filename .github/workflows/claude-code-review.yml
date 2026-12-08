@@ -38,8 +38,20 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Claude Code 2.1.337 以降、プラグインの /code-review:code-review が動かなくなったため、組み込みの /code-review を使う
-          prompt: '/code-review --comment ${{ github.event.pull_request.number }}'
-          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment,Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git diff:*),Bash(git log:*)"'
+          # スラッシュコマンド（プラグインの /code-review:code-review、組み込みの /code-review）は
+          # Claude Code 2.1.337 の CI 上ではモデルを呼ばずに終わるため、レビュー手順をプロンプトに直接書く
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            この PR をコードレビューしてください。
+
+            1. `gh pr view ${{ github.event.pull_request.number }}` と `gh pr diff ${{ github.event.pull_request.number }}` で PR の内容と差分を確認する
+            2. CLAUDE.md の「コードレビュー時の注意点」と「Rules」に沿って確認する。推測では指摘せず、不明な点は Read / Grep でコードを確認してから判断する
+            3. 指摘は `mcp__github_inline_comment__create_inline_comment` で該当行にインラインコメントとして投稿する（`confirmed: true` を付ける）。Critical / Warning などの重要度を先頭に書く
+            4. 確信の持てない指摘や、差分と関係ない既存コードへの指摘は投稿しない。指摘が無ければ何も投稿しなくてよい
+
+            コメントは必ず日本語で書いてください。
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment,Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*)"'
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
