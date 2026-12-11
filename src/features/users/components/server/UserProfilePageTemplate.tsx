@@ -61,7 +61,6 @@ export async function UserProfilePageTemplate({ userId }: Props) {
               <h1 className="text-3xl font-bold text-gray-800">
                 {user.displayName}
               </h1>
-              <p className="text-gray-500 font-bold">{user.email}</p>
             </div>
           </div>
           <p className="text-gray-500 font-bold text-xl">
