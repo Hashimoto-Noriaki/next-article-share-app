@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { auth } from '@/external/auth';
 import { getArticleForEditHandler } from '@/external/handler/article/query.server';
 import { ArticleEditForm } from '@/features/articles/components/client/ArticleEditForm';
 
@@ -7,7 +8,11 @@ export async function ArticleEditPageTemplate({
 }: {
   articleId: string;
 }) {
-  const article = await getArticleForEditHandler(articleId);
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) notFound();
+
+  const article = await getArticleForEditHandler({ articleId, userId });
   if (!article) notFound();
 
   return (

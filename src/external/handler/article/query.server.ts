@@ -45,9 +45,18 @@ export async function getArticleDetailHandler({
   };
 }
 
-export async function getArticleForEditHandler(articleId: string) {
+export async function getArticleForEditHandler({
+  articleId,
+  userId,
+}: {
+  articleId: string;
+  userId: string;
+}) {
   const article = await articleRepository.findByIdForEdit(articleId);
   if (!article) return null;
+  // 他人の記事（公開済み・下書きとも）は編集画面で開かせない。
+  // 自分の下書きは記事詳細の「編集」からこの画面に来るので、isDraft では弾かない
+  if (article.authorId !== userId) return null;
   return article;
 }
 
