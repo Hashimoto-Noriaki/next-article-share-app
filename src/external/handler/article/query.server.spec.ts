@@ -1,7 +1,10 @@
 /**
  * @jest-environment node
  */
-import { getArticleDetailHandler } from '@/external/handler/article/query.server';
+import {
+  getArticleDetailHandler,
+  getArticleForEditHandler,
+} from '@/external/handler/article/query.server';
 
 jest.mock('@/external/repository/client', () => ({
   prisma: {
@@ -84,6 +87,73 @@ describe('getArticleDetailHandler', () => {
     const result = await getArticleDetailHandler({
       articleId: 'article-1',
       userId: '',
+    });
+
+    expect(result).toBeNull();
+  });
+});
+
+describe('getArticleForEditHandler', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('自分の記事は取得できる', async () => {
+    (prisma.article.findUnique as jest.Mock).mockResolvedValue(baseArticle);
+
+    const result = await getArticleForEditHandler({
+      articleId: 'article-1',
+      userId: 'user-a',
+    });
+
+    expect(result?.id).toBe('article-1');
+  });
+
+  it('自分の下書きは取得できる', async () => {
+    (prisma.article.findUnique as jest.Mock).mockResolvedValue({
+      ...baseArticle,
+      isDraft: true,
+    });
+
+    const result = await getArticleForEditHandler({
+      articleId: 'article-1',
+      userId: 'user-a',
+    });
+
+    expect(result?.id).toBe('article-1');
+  });
+
+  it('他人の公開済みの記事は取得できない', async () => {
+    (prisma.article.findUnique as jest.Mock).mockResolvedValue(baseArticle);
+
+    const result = await getArticleForEditHandler({
+      articleId: 'article-1',
+      userId: 'user-b',
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it('他人の下書きは取得できない', async () => {
+    (prisma.article.findUnique as jest.Mock).mockResolvedValue({
+      ...baseArticle,
+      isDraft: true,
+    });
+
+    const result = await getArticleForEditHandler({
+      articleId: 'article-1',
+      userId: 'user-b',
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it('存在しない記事は取得できない', async () => {
+    (prisma.article.findUnique as jest.Mock).mockResolvedValue(null);
+
+    const result = await getArticleForEditHandler({
+      articleId: 'missing',
+      userId: 'user-a',
     });
 
     expect(result).toBeNull();
