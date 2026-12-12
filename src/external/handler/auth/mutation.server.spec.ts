@@ -295,3 +295,115 @@ describe('resetPasswordHandler', () => {
     });
   });
 });
+
+describe('パスワードリセットのトークンの使い回し', () => {
+  type StoredToken = {
+    id: string;
+    token: string;
+    email: string;
+    expires: Date;
+  };
+
+  // findUnique / deleteMany / create をメモリ上のトークン置き場につなぎ、
+  // 「消したトークンは見つからない」状態を再現する
+  let tokens: StoredToken[];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    tokens = [
+      {
+        id: 'token-1',
+        token: 'valid-token',
+        email: 'test@example.com',
+        expires: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    ];
+    (prisma.passwordResetToken.findUnique as jest.Mock).mockImplementation(
+      async ({ where }: { where: { token: string } }) =>
+        tokens.find((t) => t.token === where.token) ?? null,
+    );
+    (prisma.passwordResetToken.deleteMany as jest.Mock).mockImplementation(
+      async ({ where }: { where: { email: string } }) => {
+        const before = tokens.length;
+        tokens = tokens.filter((t) => t.email !== where.email);
+        return { count: before - tokens.length };
+      },
+    );
+    (prisma.passwordResetToken.create as jest.Mock).mockImplementation(
+      async ({ data }: { data: Omit<StoredToken, 'id'> }) => {
+        const created = { id: `token-${tokens.length + 2}`, ...data };
+        tokens.push(created);
+        return created;
+      },
+    );
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'user-1',
+      email: 'test@example.com',
+      password: 'hashed_password',
+    });
+    (prisma.user.update as jest.Mock).mockResolvedValue({});
+  });
+
+  it('リセットに成功すると、同じメールアドレスのトークンが削除される', async () => {
+    const result = await resetPasswordHandler({
+      token: 'valid-token',
+      password: 'newpassword123',
+    });
+
+    expect(result.success).toBe(true);
+    expect(prisma.passwordResetToken.deleteMany).toHaveBeenCalledWith({
+      where: { email: 'test@example.com' },
+    });
+    expect(tokens).toHaveLength(0);
+  });
+
+  it('一度使ったトークンでは、もう一度パスワードを変えられない', async () => {
+    const first = await resetPasswordHandler({
+      token: 'valid-token',
+      password: 'newpassword123',
+    });
+    expect(first.success).toBe(true);
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+
+    const second = await resetPasswordHandler({
+      token: 'valid-token',
+      password: 'anotherpassword123',
+    });
+
+    expect(second.success).toBe(false);
+    if (!second.success && 'error' in second) {
+      expect(second.error).toBe(
+        '無効または期限切れのリンクです。再度パスワードリセットをリクエストしてください。',
+      );
+    }
+    // 2 回目ではパスワードを更新しない
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('一度使ったトークンは、リンクの確認でも無効になる', async () => {
+    await resetPasswordHandler({
+      token: 'valid-token',
+      password: 'newpassword123',
+    });
+
+    const result = await validateResetTokenHandler({ token: 'valid-token' });
+
+    expect(result.valid).toBe(false);
+    if (!result.valid) {
+      expect(result.error).toBe('無効なリンクです');
+    }
+  });
+
+  it('リセットを要求し直すと、前に発行したトークンは使えなくなる', async () => {
+    await forgotPasswordHandler({ email: 'test@example.com' });
+
+    expect(tokens.some((t) => t.token === 'valid-token')).toBe(false);
+    const result = await resetPasswordHandler({
+      token: 'valid-token',
+      password: 'newpassword123',
+    });
+
+    expect(result.success).toBe(false);
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+});
