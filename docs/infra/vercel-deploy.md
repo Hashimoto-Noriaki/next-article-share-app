@@ -156,6 +156,7 @@ stg・本番それぞれの OAuth App / クライアントに登録する。
 4. `npx prisma migrate deploy` … **ビルドが通った場合のみ** DB をマイグレーション
 5. `vercel deploy --prebuilt --prod` … ビルド済みの成果物をデプロイ
 
+- stg だけ、ビルド時に `ROBOTS_NOINDEX=true` を渡す。`next.config.ts` が全ページに `X-Robots-Tag: noindex, nofollow` を付け、検索エンジンに載らないようにする（stg も本番も `--prod` でビルドするので `VERCEL_ENV` では区別できない）
 - 本番は draft / prerelease の Release では動かない
 - `concurrency` で同じ環境へのデプロイは直列化している（実行中のデプロイはキャンセルしない）
 
