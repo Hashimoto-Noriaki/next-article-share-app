@@ -56,6 +56,8 @@ jobs:
         run: vercel build --prod --token=${{ secrets.VERCEL_STG_TOKEN }}
         env:
           DATABASE_URL: ${{ secrets.STG_MIGRATE_DATABASE_URL }}
+          # stg は検索エンジンに載せない（全ページに X-Robots-Tag: noindex を付ける。#526）
+          ROBOTS_NOINDEX: 'true'
 
       # ビルドが通ってからマイグレーションを流す（Neon の Direct URL を使う）
       - name: Migrate database
